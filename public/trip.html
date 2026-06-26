@@ -1,0 +1,169 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Trip Details — TripVista</title>
+  <link rel="stylesheet" href="/style.css" />
+</head>
+<body>
+
+  <nav>
+    <a href="/" class="logo">Trip<span>Vista</span></a>
+    <div class="nav-links">
+      <a href="/">All Trips</a>
+      <span id="nav-user" style="color:#ccc; font-size:0.85rem"></span>
+      <a href="/login" id="login-link">Login</a>
+      <button id="logout-btn" class="btn btn-outline btn-sm" style="display:none" onclick="logout()">Logout</button>
+    </div>
+  </nav>
+
+  <main>
+    <div id="detail-loading" class="loading">Loading trip details...</div>
+    <div id="detail-error" class="empty" style="display:none">Trip not found.</div>
+
+    <div id="detail-content" style="display:none">
+      <div class="detail-card">
+        <h1 id="trip-title" style="margin-bottom:0.25rem"></h1>
+        <span id="trip-status" class="status" style="margin-bottom:2rem; display:inline-block"></span>
+
+        <div>
+          <div class="detail-label">Destination</div>
+          <div class="detail-value" id="trip-destination"></div>
+        </div>
+
+        <div>
+          <div class="detail-label">Price per person</div>
+          <div class="detail-price" id="trip-price"></div>
+        </div>
+
+        <div>
+          <div class="detail-label">Trip ID</div>
+          <div class="detail-value" id="trip-id" style="font-family:monospace; color:#888"></div>
+        </div>
+
+        <div class="detail-actions">
+          <a href="/" class="btn btn-outline">Back to Trips</a>
+          <button
+            id="delete-btn"
+            class="btn btn-danger"
+            style="display:none"
+            onclick="showDeleteDialog()"
+          >
+            Delete Trip
+          </button>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <!-- Delete confirmation dialog -->
+  <div id="delete-overlay" class="overlay">
+    <div class="dialog">
+      <h3>Delete Trip?</h3>
+      <p>This action cannot be undone. The trip will be permanently removed.</p>
+      <div class="dialog-actions">
+        <button class="btn btn-outline" onclick="hideDeleteDialog()">Cancel</button>
+        <button id="confirm-delete-btn" class="btn btn-danger" onclick="confirmDelete()">Delete</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const token = localStorage.getItem('token')
+    const email = localStorage.getItem('email')
+    const tripId = window.location.pathname.split('/trip/')[1]
+
+    if (token) {
+      document.getElementById('login-link').style.display = 'none'
+      document.getElementById('logout-btn').style.display = 'inline-block'
+      document.getElementById('nav-user').textContent = email || ''
+      document.getElementById('delete-btn').style.display = 'inline-block'
+    }
+
+    function logout() {
+      localStorage.removeItem('token')
+      localStorage.removeItem('email')
+      window.location.href = '/'
+    }
+
+    function showDeleteDialog() {
+      document.getElementById('delete-overlay').classList.add('show')
+    }
+
+    function hideDeleteDialog() {
+      document.getElementById('delete-overlay').classList.remove('show')
+    }
+
+    async function confirmDelete() {
+      const btn = document.getElementById('confirm-delete-btn')
+      btn.disabled = true
+      btn.textContent = 'Deleting...'
+
+      try {
+        const res = await fetch('/api/trips/' + tripId, {
+          method: 'DELETE',
+          headers: { 'Authorization': 'Bearer ' + token }
+        })
+        if (res.status === 204) {
+          window.location.href = '/?deleted=1'
+        } else if (res.status === 404) {
+          alert('Trip not found.')
+          window.location.href = '/'
+        } else if (res.status === 401) {
+          alert('Please login again.')
+          window.location.href = '/login'
+        }
+      } catch (err) {
+        alert('Network error. Please try again.')
+      } finally {
+        btn.disabled = false
+        btn.textContent = 'Delete'
+      }
+    }
+
+    async function loadTrip() {
+      const loading = document.getElementById('detail-loading')
+      const errorEl = document.getElementById('detail-error')
+      const content = document.getElementById('detail-content')
+
+      try {
+        const res = await fetch('/api/trips/' + tripId)
+
+        if (res.status === 404) {
+          loading.style.display = 'none'
+          errorEl.style.display = 'block'
+          return
+        }
+
+        if (!res.ok) {
+          throw new Error('Server error')
+        }
+
+        const trip = await res.json()
+
+        document.getElementById('trip-title').textContent = trip.title
+        document.getElementById('trip-destination').textContent = '📍 ' + trip.destination
+        document.getElementById('trip-price').textContent = '₹' + trip.price.toLocaleString()
+        document.getElementById('trip-id').textContent = 'ID: ' + trip.id
+
+        const statusEl = document.getElementById('trip-status')
+        statusEl.textContent = trip.status
+        statusEl.className = 'status status-' + trip.status
+
+        document.title = trip.title + ' — TripVista'
+
+        loading.style.display = 'none'
+        content.style.display = 'block'
+
+      } catch (e) {
+        loading.style.display = 'none'
+        errorEl.textContent = 'Failed to load trip details.'
+        errorEl.style.display = 'block'
+      }
+    }
+
+    loadTrip()
+  </script>
+</body>
+</html>

@@ -1,0 +1,239 @@
+openapi: 3.0.3
+info:
+  title: TripVista API
+  description: Full-stack trips management API with authentication for Speclyn E2E testing
+  version: 1.0.0
+
+servers:
+  - url: http://localhost:3000
+    description: Local development
+
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+
+  schemas:
+    Trip:
+      type: object
+      properties:
+        id:
+          type: string
+          example: "1"
+        title:
+          type: string
+          example: "Goa Beach Trip"
+        destination:
+          type: string
+          example: "Goa"
+        price:
+          type: number
+          example: 5000
+        status:
+          type: string
+          enum: [active, inactive]
+          example: "active"
+      required: [id, title, destination, price, status]
+
+    LoginRequest:
+      type: object
+      properties:
+        email:
+          type: string
+          format: email
+          example: "admin@tripvista.com"
+        password:
+          type: string
+          example: "admin123"
+      required: [email, password]
+
+    LoginResponse:
+      type: object
+      properties:
+        token:
+          type: string
+          example: "tripvista-test-token"
+        expiresIn:
+          type: integer
+          example: 3600
+        email:
+          type: string
+          example: "admin@tripvista.com"
+
+    CreateTripRequest:
+      type: object
+      properties:
+        title:
+          type: string
+          example: "Kerala Backwaters"
+        destination:
+          type: string
+          example: "Kerala"
+        price:
+          type: number
+          example: 12000
+      required: [title, destination]
+
+    Error:
+      type: object
+      properties:
+        error:
+          type: string
+      required: [error]
+
+paths:
+  /api/health:
+    get:
+      summary: Health check
+      description: Returns API status and current server timestamp
+      operationId: healthCheck
+      responses:
+        "200":
+          description: API is healthy
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  status:
+                    type: string
+                    example: "ok"
+                  timestamp:
+                    type: string
+                    format: date-time
+                    example: "2025-01-01T00:00:00.000Z"
+                required: [status, timestamp]
+
+  /api/auth/login:
+    post:
+      summary: User login
+      description: Authenticate with email and password to receive a bearer token
+      operationId: login
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/LoginRequest"
+      responses:
+        "200":
+          description: Login successful
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LoginResponse"
+        "400":
+          description: Missing email or password
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          description: Invalid credentials
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+
+  /api/trips:
+    get:
+      summary: List all trips
+      description: Returns an array of all available trips. Public endpoint, no auth required.
+      operationId: listTrips
+      responses:
+        "200":
+          description: Array of trips
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Trip"
+
+    post:
+      summary: Create a trip
+      description: Creates a new trip. Requires Bearer token authentication.
+      operationId: createTrip
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateTripRequest"
+      responses:
+        "201":
+          description: Trip created successfully
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Trip"
+        "400":
+          description: Missing required fields (title or destination)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          description: Missing or invalid bearer token
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+
+  /api/trips/{id}:
+    get:
+      summary: Get trip by ID
+      description: Returns a single trip by its ID. Public endpoint, no auth required.
+      operationId: getTripById
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+          example: "1"
+      responses:
+        "200":
+          description: Trip found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Trip"
+        "404":
+          description: Trip not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+
+    delete:
+      summary: Delete a trip
+      description: Permanently deletes a trip by ID. Requires Bearer token authentication.
+      operationId: deleteTrip
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+          example: "1"
+      responses:
+        "204":
+          description: Trip deleted successfully (no body)
+        "401":
+          description: Missing or invalid bearer token
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "404":
+          description: Trip not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"

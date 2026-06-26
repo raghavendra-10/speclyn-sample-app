@@ -1,0 +1,153 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Create Trip — TripVista</title>
+  <link rel="stylesheet" href="/style.css" />
+</head>
+<body>
+
+  <nav>
+    <a href="/" class="logo">Trip<span>Vista</span></a>
+    <div class="nav-links">
+      <a href="/">Home</a>
+      <span id="nav-user" style="color:#ccc; font-size:0.85rem"></span>
+      <button id="logout-btn" class="btn btn-outline btn-sm" onclick="logout()">Logout</button>
+    </div>
+  </nav>
+
+  <main>
+    <div class="form-card">
+      <h2>Create New Trip</h2>
+      <p class="form-subtitle">Add a new destination for travelers</p>
+
+      <div id="alert-error" class="alert alert-error" role="alert"></div>
+      <div id="alert-success" class="alert alert-success" role="alert"></div>
+
+      <form id="create-form" novalidate>
+        <div class="form-group">
+          <label for="title">Trip Title</label>
+          <input
+            type="text"
+            id="title"
+            name="title"
+            placeholder="e.g. Goa Beach Trip"
+            required
+          />
+        </div>
+        <div class="form-group">
+          <label for="destination">Destination</label>
+          <input
+            type="text"
+            id="destination"
+            name="destination"
+            placeholder="e.g. Goa, India"
+            required
+          />
+        </div>
+        <div class="form-group">
+          <label for="price">Price (₹)</label>
+          <input
+            type="number"
+            id="price"
+            name="price"
+            placeholder="e.g. 5000"
+            min="0"
+          />
+        </div>
+        <div style="display:flex; gap:1rem; margin-top:1.5rem">
+          <button type="submit" id="create-btn" class="btn btn-primary" style="flex:1">
+            Create Trip
+          </button>
+          <a href="/" class="btn btn-outline" style="flex:1; text-align:center; line-height:2.2">Cancel</a>
+        </div>
+      </form>
+    </div>
+  </main>
+
+  <script>
+    const token = localStorage.getItem('token')
+    const email = localStorage.getItem('email')
+
+    // Redirect if not logged in
+    if (!token) {
+      window.location.href = '/login'
+    } else {
+      document.getElementById('nav-user').textContent = email || ''
+    }
+
+    function logout() {
+      localStorage.removeItem('token')
+      localStorage.removeItem('email')
+      window.location.href = '/'
+    }
+
+    const alertError = document.getElementById('alert-error')
+    const alertSuccess = document.getElementById('alert-success')
+    const createBtn = document.getElementById('create-btn')
+
+    function showError(msg) {
+      alertError.textContent = msg
+      alertError.classList.add('show')
+      alertSuccess.classList.remove('show')
+    }
+
+    function showSuccess(msg) {
+      alertSuccess.textContent = msg
+      alertSuccess.classList.add('show')
+      alertError.classList.remove('show')
+    }
+
+    document.getElementById('create-form').addEventListener('submit', async (e) => {
+      e.preventDefault()
+      alertError.classList.remove('show')
+      alertSuccess.classList.remove('show')
+
+      const title = document.getElementById('title').value.trim()
+      const destination = document.getElementById('destination').value.trim()
+      const priceVal = document.getElementById('price').value
+      const price = priceVal ? parseFloat(priceVal) : 0
+
+      if (!title || !destination) {
+        showError('Title and destination are required.')
+        return
+      }
+
+      createBtn.disabled = true
+      createBtn.textContent = 'Creating...'
+
+      try {
+        const res = await fetch('/api/trips', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'Authorization': 'Bearer ' + token
+          },
+          body: JSON.stringify({ title, destination, price })
+        })
+
+        const data = await res.json()
+
+        if (res.status === 201) {
+          showSuccess(`Trip "${data.title}" created successfully!`)
+          document.getElementById('create-form').reset()
+          setTimeout(() => { window.location.href = '/' }, 1000)
+        } else if (res.status === 401) {
+          showError('You are not authorized. Please login again.')
+          setTimeout(() => { window.location.href = '/login' }, 1500)
+        } else if (res.status === 400) {
+          showError(data.error || 'Please fill in all required fields.')
+        } else {
+          showError('Failed to create trip.')
+        }
+      } catch (err) {
+        showError('Network error. Is the server running?')
+      } finally {
+        createBtn.disabled = false
+        createBtn.textContent = 'Create Trip'
+      }
+    })
+  </script>
+</body>
+</html>
