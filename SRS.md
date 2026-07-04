@@ -1,108 +1,49 @@
-# Software Requirements Specification — TripVista
+# TripVista — Software Requirements Specification
 
-## Overview
-TripVista is a full-stack trips management web application. Users can browse trips publicly and manage them when authenticated. The application includes a REST API backend and a multi-page HTML/JS frontend.
+**Version:** 2.0 · **System:** TripVista Travel Planner
 
----
+## 1. Functional Requirements
 
-## Module 1: Health & System
+### FR-1: Health Check
+The system SHALL expose GET /api/health returning HTTP 200 with status "ok", the service name, and the version.
 
-### REQ-001: Health Check Endpoint
-- The API must expose a `GET /api/health` endpoint
-- The health endpoint must return HTTP 200 with `{ status: "ok", timestamp: "<ISO-date>" }`
-- The health endpoint must be publicly accessible without authentication
-- The timestamp field must be a valid ISO 8601 date-time string
+### FR-2: List Trips
+The system SHALL expose GET /api/trips returning HTTP 200 with a `trips` array and a `total` count. The catalog contains exactly 4 trips.
 
----
+### FR-3: Get Trip by ID
+The system SHALL expose GET /api/trips/{id}. For a known id (e.g. trip-1) it returns HTTP 200 with the trip. For an unknown id it SHALL return HTTP 404 with an error message.
 
-## Module 2: Authentication
+### FR-4: Create Trip with Validation
+The system SHALL expose POST /api/trips accepting destination, country, days, and pricePerDay. It SHALL return HTTP 201 with the created trip, where totalCost equals days multiplied by pricePerDay. Requests with a missing or invalid field SHALL be rejected with HTTP 400 and a list of validation errors. days must be between 1 and 90.
 
-### REQ-002: User Login — Success
-- Users must authenticate via `POST /api/auth/login` with `email` and `password`
-- A successful login with `admin@tripvista.com` / `admin123` must return HTTP 200
-- The login response must include a `token` field (string) and an `expiresIn` field (integer)
-- The login response must include the authenticated user's email
+### FR-5: Update Trip Status
+The system SHALL expose PUT /api/trips/{id} accepting a status of planned, booked, or completed. Any other status value SHALL be rejected with HTTP 400. Unknown trip ids SHALL return HTTP 404.
 
-### REQ-003: User Login — Validation
-- Login with a missing `email` field must return HTTP 400
-- Login with a missing `password` field must return HTTP 400
-- Login with incorrect credentials must return HTTP 401
-- The error response must include an `error` field describing the failure
+### FR-6: Delete Trip
+The system SHALL expose DELETE /api/trips/{id} returning HTTP 204 with no body for a known id, and HTTP 404 for an unknown id.
 
-### REQ-004: Login Page UI
-- The application must serve a login page at `/login`
-- The login page must contain an email input field with id="email"
-- The login page must contain a password input field with id="password"
-- The login page must contain a submit button with id="login-btn"
-- Submitting with incorrect credentials must display an error message visible on the page
-- Successful login must redirect the user to the home page (`/`)
+### FR-7: User Authentication
+The system SHALL expose POST /api/auth/login. Valid credentials (demo@tripvista.com / password123) SHALL return HTTP 200 with a token. Wrong credentials SHALL return HTTP 401. Requests missing email or password SHALL return HTTP 400.
 
----
+### FR-8: Protected Bookings
+The system SHALL expose GET /api/bookings. Requests without credentials SHALL be rejected with HTTP 401. Requests with a valid bearer token OR a valid x-api-key header SHALL return HTTP 200 with the bookings list.
 
-## Module 3: Trip Browsing (Public)
+### FR-9: Trip Pricing with Discount
+The system SHALL expose GET /api/buggy-price returning the price of trip-1 as a NUMBER (200), and a discountedPrice equal to exactly 180 (10% discount applied once to a 200 base price), with currency USD.
 
-### REQ-005: List All Trips
-- The API must expose a `GET /api/trips` endpoint accessible without authentication
-- The endpoint must return HTTP 200 with a JSON array
-- The array must contain all available trips
-- Each trip must include `id`, `title`, `destination`, `price`, and `status` fields
-- The endpoint must return an empty array when no trips exist
+### FR-10: Login Page
+The web application SHALL provide a /login page with an email field, a password field, and a Sign In button. Successful login SHALL display a welcome message containing the token. Failed login SHALL display an error message.
 
-### REQ-006: Get Trip by ID
-- The API must expose a `GET /api/trips/{id}` endpoint accessible without authentication
-- Requesting an existing trip by ID must return HTTP 200 with the trip object
-- Requesting a non-existent trip ID must return HTTP 404 with an `error` field
-- The trip object must include all required fields: id, title, destination, price, status
+### FR-11: Trips Page
+The web application SHALL provide a /trips page that lists all 4 trips with destination, country, duration, price, and status.
 
-### REQ-007: Home Page UI
-- The application must serve the home page at `/`
-- The home page must display a list of trips fetched from `GET /api/trips`
-- Each trip card must display the trip title, destination, and price
-- Each trip card must contain a link to the trip detail page
-- An authenticated user must see a "Create Trip" button on the home page
+### FR-12: Site Navigation
+Every page SHALL display a navigation bar with links to Home, Trips, Login, and About.
 
-### REQ-008: Trip Detail Page UI
-- The application must serve a trip detail page at `/trip/{id}`
-- The trip detail page must display the trip title, destination, price, and status
-- Requesting a detail page for a non-existent trip must show an appropriate error message
-- An authenticated user must see a "Delete Trip" button on the detail page
+## 2. Non-Functional Requirements
 
----
+### NFR-1: Response Time
+All API endpoints except /api/slow SHALL respond within 2 seconds under normal load.
 
-## Module 4: Trip Management (Authenticated)
-
-### REQ-009: Create Trip — Success
-- Authenticated users must be able to create trips via `POST /api/trips`
-- The request must include a `Bearer` token in the `Authorization` header
-- The request body must contain `title` and `destination` fields
-- A successful create must return HTTP 201 with the new trip object including a generated `id`
-- The created trip must have `status: "active"` by default
-
-### REQ-010: Create Trip — Validation
-- Creating a trip without an Authorization header must return HTTP 401
-- Creating a trip with a missing `title` field must return HTTP 400
-- Creating a trip with a missing `destination` field must return HTTP 400
-- The error response must include an `error` field describing the failure
-
-### REQ-011: Create Trip Page UI
-- The application must serve a create trip form at `/create`
-- The create page must redirect unauthenticated users to `/login`
-- The form must contain inputs for title (id="title"), destination (id="destination"), and price (id="price")
-- The form must contain a submit button with id="create-btn"
-- Successfully creating a trip must redirect the user to the home page
-
-### REQ-012: Delete Trip — Success
-- Authenticated users must be able to delete trips via `DELETE /api/trips/{id}`
-- The request must include a `Bearer` token in the `Authorization` header
-- A successful delete must return HTTP 204 with no response body
-- The deleted trip must no longer appear in `GET /api/trips`
-
-### REQ-013: Delete Trip — Validation
-- Deleting a trip without an Authorization header must return HTTP 401
-- Deleting a non-existent trip must return HTTP 404 with an `error` field
-
-### REQ-014: Delete via UI
-- Clicking "Delete Trip" on the detail page must show a confirmation dialog
-- Confirming deletion must send `DELETE /api/trips/{id}` with the auth token
-- After deletion, the user must be redirected to the home page
-- The deleted trip must no longer appear in the trips list
+### NFR-2: Reliability
+All API endpoints except /api/flaky SHALL succeed deterministically for valid input.

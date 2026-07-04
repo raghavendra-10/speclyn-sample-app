@@ -1,0 +1,280 @@
+{
+  "openapi": "3.0.3",
+  "info": {
+    "title": "TripVista API",
+    "version": "2.0.0",
+    "description": "REST API for the TripVista demo travel planner. Note: /api/buggy-price deliberately violates this contract (price is documented as number but returned as string) so contract testing has something to catch."
+  },
+  "servers": [{ "url": "https://speclyn-sample-app.vercel.app" }],
+  "paths": {
+    "/api/health": {
+      "get": {
+        "operationId": "getHealth",
+        "summary": "Health check",
+        "responses": {
+          "200": {
+            "description": "Service is healthy",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": ["status", "service", "version"],
+                  "properties": {
+                    "status": { "type": "string", "enum": ["ok"] },
+                    "service": { "type": "string" },
+                    "version": { "type": "string" }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/trips": {
+      "get": {
+        "operationId": "listTrips",
+        "summary": "List all trips",
+        "responses": {
+          "200": {
+            "description": "List of trips",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": ["trips", "total"],
+                  "properties": {
+                    "trips": { "type": "array", "items": { "$ref": "#/components/schemas/Trip" } },
+                    "total": { "type": "integer" }
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "operationId": "createTrip",
+        "summary": "Create a trip",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["destination", "country", "days", "pricePerDay"],
+                "properties": {
+                  "destination": { "type": "string", "minLength": 2 },
+                  "country": { "type": "string", "minLength": 2 },
+                  "days": { "type": "number", "minimum": 1, "maximum": 90 },
+                  "pricePerDay": { "type": "number", "exclusiveMinimum": 0 }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Trip created. totalCost must equal days * pricePerDay.",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Trip" } } }
+          },
+          "400": { "description": "Validation failed", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Error" } } } }
+        }
+      }
+    },
+    "/api/trips/{id}": {
+      "get": {
+        "operationId": "getTrip",
+        "summary": "Get one trip",
+        "parameters": [{ "name": "id", "in": "path", "required": true, "schema": { "type": "string" }, "example": "trip-1" }],
+        "responses": {
+          "200": { "description": "The trip", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Trip" } } } },
+          "404": { "description": "Trip not found", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Error" } } } }
+        }
+      },
+      "put": {
+        "operationId": "updateTrip",
+        "summary": "Update a trip's status",
+        "parameters": [{ "name": "id", "in": "path", "required": true, "schema": { "type": "string" }, "example": "trip-2" }],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": { "status": { "type": "string", "enum": ["planned", "booked", "completed"] } }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": { "description": "Updated trip", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Trip" } } } },
+          "400": { "description": "Invalid status", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Error" } } } },
+          "404": { "description": "Trip not found", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Error" } } } }
+        }
+      },
+      "delete": {
+        "operationId": "deleteTrip",
+        "summary": "Delete a trip",
+        "parameters": [{ "name": "id", "in": "path", "required": true, "schema": { "type": "string" }, "example": "trip-4" }],
+        "responses": {
+          "204": { "description": "Deleted (no content)" },
+          "404": { "description": "Trip not found", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Error" } } } }
+        }
+      }
+    },
+    "/api/auth/login": {
+      "post": {
+        "operationId": "login",
+        "summary": "Authenticate with the demo account",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["email", "password"],
+                "properties": {
+                  "email": { "type": "string", "format": "email", "example": "demo@tripvista.com" },
+                  "password": { "type": "string", "example": "password123" }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Login successful",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": ["token", "expiresIn", "user"],
+                  "properties": {
+                    "token": { "type": "string" },
+                    "expiresIn": { "type": "integer" },
+                    "user": { "type": "object", "properties": { "email": { "type": "string" }, "name": { "type": "string" } } }
+                  }
+                }
+              }
+            }
+          },
+          "400": { "description": "Missing fields", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Error" } } } },
+          "401": { "description": "Invalid credentials", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Error" } } } }
+        }
+      }
+    },
+    "/api/bookings": {
+      "get": {
+        "operationId": "listBookings",
+        "summary": "List bookings (protected)",
+        "security": [{ "bearerAuth": [] }, { "apiKeyAuth": [] }],
+        "responses": {
+          "200": {
+            "description": "List of bookings",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": ["bookings", "total"],
+                  "properties": {
+                    "bookings": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "required": ["id", "tripId", "traveler", "seats", "confirmed"],
+                        "properties": {
+                          "id": { "type": "string" },
+                          "tripId": { "type": "string" },
+                          "traveler": { "type": "string" },
+                          "seats": { "type": "integer" },
+                          "confirmed": { "type": "boolean" }
+                        }
+                      }
+                    },
+                    "total": { "type": "integer" }
+                  }
+                }
+              }
+            }
+          },
+          "401": { "description": "Missing or invalid credentials", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Error" } } } }
+        }
+      }
+    },
+    "/api/flaky": {
+      "get": {
+        "operationId": "getFlaky",
+        "summary": "Intentionally flaky endpoint (~30% failure rate)",
+        "responses": {
+          "200": { "description": "Succeeded this time", "content": { "application/json": { "schema": { "type": "object", "properties": { "message": { "type": "string" }, "reliability": { "type": "string" } } } } } },
+          "500": { "description": "Random transient failure", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Error" } } } }
+        }
+      }
+    },
+    "/api/buggy-price": {
+      "get": {
+        "operationId": "getBuggyPrice",
+        "summary": "Trip pricing (contains intentional bugs)",
+        "description": "The implementation deliberately violates this contract: price is returned as a string, and discountedPrice is miscalculated (10% off 200 must be 180).",
+        "responses": {
+          "200": {
+            "description": "Pricing for trip-1. price MUST be a number; discountedPrice MUST equal 180.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": ["tripId", "price", "discountedPrice", "currency"],
+                  "properties": {
+                    "tripId": { "type": "string" },
+                    "price": { "type": "number" },
+                    "discountedPrice": { "type": "number", "enum": [180] },
+                    "currency": { "type": "string", "enum": ["USD"] }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/slow": {
+      "get": {
+        "operationId": "getSlow",
+        "summary": "Slow endpoint (~2.5s) for performance testing",
+        "responses": {
+          "200": { "description": "Response after ~2.5 seconds", "content": { "application/json": { "schema": { "type": "object", "properties": { "message": { "type": "string" }, "delayMs": { "type": "integer" } } } } } }
+        }
+      }
+    }
+  },
+  "components": {
+    "securitySchemes": {
+      "bearerAuth": { "type": "http", "scheme": "bearer" },
+      "apiKeyAuth": { "type": "apiKey", "in": "header", "name": "x-api-key" }
+    },
+    "schemas": {
+      "Trip": {
+        "type": "object",
+        "required": ["id", "destination", "country", "days", "pricePerDay", "totalCost", "status"],
+        "properties": {
+          "id": { "type": "string" },
+          "destination": { "type": "string" },
+          "country": { "type": "string" },
+          "days": { "type": "integer" },
+          "pricePerDay": { "type": "number" },
+          "totalCost": { "type": "number" },
+          "status": { "type": "string", "enum": ["planned", "booked", "completed"] }
+        }
+      },
+      "Error": {
+        "type": "object",
+        "required": ["error"],
+        "properties": {
+          "error": { "type": "string" },
+          "details": { "type": "array", "items": { "type": "string" } }
+        }
+      }
+    }
+  }
+}
